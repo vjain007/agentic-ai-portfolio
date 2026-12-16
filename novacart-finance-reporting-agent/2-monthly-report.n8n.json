@@ -1,0 +1,306 @@
+{
+  "name": "Monthly Report",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "// Compute previous calendar month (reporting period)\nconst now = new Date();\nconst firstOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);\nconst lastOfPrevMonth = new Date(firstOfThisMonth.getTime() - 1);\n\nconst reportYear = lastOfPrevMonth.getFullYear();\nconst reportMonthIndex = lastOfPrevMonth.getMonth(); // 0-11\nconst reportMonth = reportMonthIndex + 1; // 1-12\n\nconst monthNames = [\n  'January','February','March','April','May','June',\n  'July','August','September','October','November','December'\n];\n\nconst reportMonthName = monthNames[reportMonthIndex];\n\nconst periodStart = new Date(reportYear, reportMonthIndex, 1);\nconst periodEnd = new Date(reportYear, reportMonthIndex + 1, 0);\n\nconst fmt = (d) => d.toISOString().slice(0, 10);\n\nreturn [{\n  json: {\n    generated_at: now.toISOString(),\n    report_year: reportYear,\n    report_month: reportMonth,\n    report_month_name: reportMonthName,\n    period_start: fmt(periodStart),\n    period_end: fmt(periodEnd)\n  }\n}];"
+      },
+      "id": "9483a6cd-3361-4ec8-a157-cff1facb1769",
+      "name": "Set Reporting Period",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -192,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build the monthly reporting request for the AI Agent\nconst meta = $json;\n\nconst chatInput = `Create the **Monthly Financial Standing Report** for NovaCart for **${meta.report_month_name} ${meta.report_year}** (period ${meta.period_start} to ${meta.period_end}).\\n\\n` +\n`Requirements:\\n` +\n`1) Use the Internal Finance vector store tool to pull internal performance (sales, units, revenue, margins, anomalies) for the month.\\n` +\n`2) Use the External Market Reports vector store tool to pull market trends, competitor moves, macro conditions, and any relevant category insights.\\n` +\n`3) Correlate internal performance with external conditions. Explicitly call out what likely drove results.\\n` +\n`4) Provide a clear narrative plus tables where appropriate.\\n` +\n`5) Output MUST be valid HTML (no Markdown, no code fences).\\n\\n` +\n`Focus on decision-useful insights for executives. If any key data is missing, state assumptions and data gaps clearly.`;\n\nconst sessionId = `monthly_finance_report_${meta.report_year}_${String(meta.report_month).padStart(2,'0')}`;\n\nreturn [{ json: { ...meta, sessionId, chatInput, text: chatInput } }];"
+      },
+      "id": "72c25b8b-0ad0-4b99-a353-de8a1b0e5486",
+      "name": "Build Report Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        32,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are a senior finance & strategy analyst writing for NovaCart executives.\n\nYou MUST:\n- Use BOTH tools at least once: (1) Internal Finance Vector Store Tool and (2) External Market Reports Vector Store Tool.\n- Ground all key claims in retrieved evidence.\n- If evidence is insufficient for a claim, say so explicitly.\n\nOutput requirements:\n- Return a SINGLE HTML string only (no Markdown, no code fences).\n- Use simple inline CSS for email readability.\n- Structure the report with these sections:\n  1) Title + reporting period\n  2) Executive Summary (3–6 bullets)\n  3) KPI Dashboard (table)\n  4) Performance Deep Dive (by product/category and any available dimensions)\n  5) Market Context (external trends)\n  6) Drivers & Correlations (internal vs external)\n  7) Risks, Opportunities, Recommendations (bullets)\n  8) Sources (list the retrieved sources with file_name and drive_url when available)\n\nWhen citing, include the source in parentheses, e.g. (Source: <file_name> <drive_url>)."
+        }
+      },
+      "id": "0cd0a573-c033-4f75-8ef7-5b1f92af2eb0",
+      "name": "AI Finance Reporting Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        256,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "id": "a69aa1a1-c2d3-4759-bd67-1777130dc460",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        144,
+        672
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Use this tool to retrieve NovaCart INTERNAL product performance data (sales metrics, units, revenue, margins, anomalies, operational notes) for the requested month.",
+        "pineconeIndex": {
+          "__rl": true,
+          "value": "novaassignment",
+          "mode": "list",
+          "cachedResultName": "novaassignment"
+        },
+        "topK": 12,
+        "options": {
+          "pineconeNamespace": "internal"
+        }
+      },
+      "id": "007ef0a3-20a9-43d7-b1f7-4a684789c5fb",
+      "name": "Pinecone Tool - Internal",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePinecone",
+      "typeVersion": 1.3,
+      "position": [
+        384,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Use this tool to retrieve insights from EXTERNAL market report PDFs (industry trends, competitor moves, macro signals, forecasts) relevant to NovaCart's performance.",
+        "pineconeIndex": {
+          "__rl": true,
+          "value": "novaassignment",
+          "mode": "list",
+          "cachedResultName": "novaassignment"
+        },
+        "topK": 12,
+        "options": {
+          "pineconeNamespace": "external"
+        }
+      },
+      "id": "0f297e10-0b1e-4d98-b9da-e678bf6c1880",
+      "name": "Pinecone Tool - External",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePinecone",
+      "typeVersion": 1.3,
+      "position": [
+        672,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare email payload (compatible with n8n Code node v2)\n\n// 1) Pull the reporting period metadata from the earlier node\nconst metaItems = $items('Set Reporting Period');\nconst meta = (metaItems?.[0]?.json) ?? {};\n\n// 2) The AI Agent output is the input to THIS node\nconst agentOut = $input.first().json;\n\n// Try common output fields (Agent nodes vary by version/config)\nlet html =\n  agentOut.output ??\n  agentOut.text ??\n  agentOut.response ??\n  agentOut.answer ??\n  agentOut.result ??\n  agentOut;\n\n// Ensure it's a string\nif (typeof html !== 'string') {\n  html = JSON.stringify(html, null, 2);\n}\n\n// Strip accidental Markdown code fences if the model wrapped HTML\nhtml = html.replace(/^```(?:html)?\\s*/i, '').replace(/\\s*```$/i, '');\n\n// If it doesn't look like HTML, wrap in <pre> so the email still renders legibly\nif (!/<[a-z][\\s\\S]*>/i.test(html)) {\n  const escape = (s) => s\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;');\n  html = `<pre style=\"white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;\">${escape(html)}</pre>`;\n}\n\nconst month = meta.report_month_name ?? '';\nconst year = meta.report_year ?? '';\nconst subject = `NovaCart Monthly Financial Standing Report — ${month} ${year}`.trim();\n\nreturn [{\n  json: {\n    ...meta,\n    report_subject: subject,\n    report_html: html\n  }\n}];"
+      },
+      "id": "2dbf47de-4c85-49a7-9cc3-bb1390d9dc0d",
+      "name": "Prepare Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        816,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## W2 Assignment: Monthly Financial Standing Report (Email)\n\n**This workflow generates the report and emails it.**\n\n### Before activating:\n1) Run both ingestion workflows at least once (internal + external).\n2) In **Pinecone Tool - Internal** and **Pinecone Tool - External**, confirm the index is `novacart-finance-assignment` and namespaces are `internal` / `external`.\n3) In **Send Email**, set:\n   - From Email\n   - To Email(s)\n   - SMTP credentials\n4) In **Schedule Trigger**, set it to run on the **1st of every month** (choose your timezone).\n\nThen activate the workflow.\n",
+        "height": 1104,
+        "width": 1748,
+        "color": 5
+      },
+      "id": "822661aa-76e0-4499-8d9c-eb81eddc2d54",
+      "name": "Sticky Note (Setup)1",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -464,
+        16
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "triggerAtHour": 12
+            }
+          ]
+        }
+      },
+      "id": "4494f5f2-0a7e-4c43-826f-1c58fea67c6c",
+      "name": "Schedule Trigger2",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -416,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "model": "text-embedding-3-large",
+        "options": {
+          "dimensions": 1024
+        }
+      },
+      "id": "728d2d49-bf72-4e2b-b26f-dde5cef9a156",
+      "name": "Embeddings OpenAI2",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        608,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "stakeholder@example.com",
+        "subject": "={{ $json.report_subject }}",
+        "message": "={{ $json.report_html }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1024,
+        416
+      ],
+      "id": "79f4a694-bad8-4697-8954-106dad19223f",
+      "name": "Send a message",
+      "webhookId": "d9dcd3e7-57f6-422f-ae0c-77a2fe116d74"
+    }
+  ],
+  "connections": {
+    "Set Reporting Period": {
+      "main": [
+        [
+          {
+            "node": "Build Report Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Report Request": {
+      "main": [
+        [
+          {
+            "node": "AI Finance Reporting Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Finance Reporting Agent": {
+      "main": [
+        [
+          {
+            "node": "Prepare Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Finance Reporting Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pinecone Tool - Internal": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Finance Reporting Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pinecone Tool - External": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Finance Reporting Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Email": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger2": {
+      "main": [
+        [
+          {
+            "node": "Set Reporting Period",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI2": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Pinecone Tool - Internal",
+            "type": "ai_embedding",
+            "index": 0
+          },
+          {
+            "node": "Pinecone Tool - External",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {},
+  "tags": []
+}
