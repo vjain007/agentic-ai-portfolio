@@ -2,7 +2,7 @@
 
 NovaChat is a public chat assistant that answers questions about NovaCart's business (targets, margins, revenue, year-on-year results) using only the company's own documents. A separate ingestion workflow loads those documents into a Pinecone vector database; the agent retrieves the relevant passages for every question and replies in a branded chat widget.
 
-Built in n8n as the live-class project for the RAG Knowledge Agents module (Week 2). NovaCart is a fictional consumer-tech company.
+ NovaCart is a fictional consumer-tech company.
 
 **Workflow files:** [`1-data-ingestion.n8n.json`](1-data-ingestion.n8n.json) · [`2-knowledge-agent.n8n.json`](2-knowledge-agent.n8n.json)
 
