@@ -2,7 +2,7 @@
 
 A Slack bot that answers project status questions in plain language. A teammate asks something like "Which projects are at risk?" in a channel; the bot reads the live project tracker in Google Sheets, has GPT-4o-mini compose an answer from that data only, and replies in Slack within seconds.
 
-Built in n8n for the AI Product Architecture module (Week 5).
+
 
 **Workflow file:** [`slack-project-status-chatbot.n8n.json`](slack-project-status-chatbot.n8n.json) (course reference implementation of the build)
 
